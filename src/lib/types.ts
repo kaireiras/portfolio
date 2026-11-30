@@ -1,0 +1,38 @@
+export interface PortfolioProfile {
+  heroTitle: string;
+  heroSubtitle: string;
+  email: string;
+  avatarUrl: string;
+  watermark1: string;
+  watermark2: string;
+  watermark3: string;
+}
+
+export interface WorkItem {
+  role: string;
+  period: string;
+  visible: boolean;
+}
+
+export type PreviewType = 'iframe' | 'image' | 'placeholder';
+
+export interface ProjectItem {
+  title: string;
+  date: string;
+  briefing: string;
+  previewType: PreviewType;
+  mediaUrl: string;
+  websiteUrl: string;
+}
+
+export interface TechStackItem {
+  category: string;
+  items: string;
+}
+
+export interface PortfolioData {
+  profile: PortfolioProfile;
+  work: WorkItem[];
+  projects: ProjectItem[];
+  techStack: TechStackItem[];
+}
