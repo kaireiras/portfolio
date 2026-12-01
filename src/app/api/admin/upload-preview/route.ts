@@ -35,18 +35,37 @@ export async function POST(request: NextRequest) {
     }
 
     const filename = `${randomUUID()}.${ext}`;
+    const token = process.env.BLOB_READ_WRITE_TOKEN;
 
     // Use Vercel Blob when BLOB_READ_WRITE_TOKEN is configured
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const blob = await put(`previews/${filename}`, file, {
-        access: 'public',
-        token: process.env.BLOB_READ_WRITE_TOKEN,
-      });
+    if (token) {
+      try {
+        const blob = await put(`previews/${filename}`, file, {
+          access: 'public',
+          token,
+        });
 
-      return NextResponse.json({
-        message: 'Screenshot berhasil diupload ke Vercel Blob!',
-        url: blob.url,
-      });
+        return NextResponse.json({
+          message: 'Screenshot berhasil diupload ke Vercel Blob!',
+          url: blob.url,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message.toLowerCase() : '';
+        if (!msg.includes('private')) {
+          throw err;
+        }
+
+        // Fallback to private store upload + proxy URL
+        const blob = await put(`previews/${filename}`, file, {
+          access: 'private',
+          token,
+        });
+
+        return NextResponse.json({
+          message: 'Screenshot berhasil diupload ke Vercel Blob (Private)!',
+          url: `/api/blob?url=${encodeURIComponent(blob.url)}`,
+        });
+      }
     }
 
     if (process.env.VERCEL) {
