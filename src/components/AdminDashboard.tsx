@@ -375,7 +375,7 @@ export default function AdminDashboard({
                 </span>
               </div>
               <p className="text-[11px] font-mono text-neutral-500 mt-1">
-                route: <span className="text-black">/admin</span> &bull; storage: Next.js API + JSON
+                route: <span className="text-black">/admin</span> &bull; storage: Upstash Redis + Vercel Blob
               </p>
             </div>
           </div>

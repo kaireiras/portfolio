@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { put } from '@vercel/blob';
 import { NextRequest, NextResponse } from 'next/server';
-
-export const runtime = 'nodejs';
 
 const ALLOWED_TYPES: Record<string, string> = {
   'image/png': 'png',
@@ -35,10 +34,35 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Ukuran gambar maksimal 5MB.' }, { status: 422 });
     }
 
+    const filename = `${randomUUID()}.${ext}`;
+
+    // Use Vercel Blob when BLOB_READ_WRITE_TOKEN is configured
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const blob = await put(`previews/${filename}`, file, {
+        access: 'public',
+        token: process.env.BLOB_READ_WRITE_TOKEN,
+      });
+
+      return NextResponse.json({
+        message: 'Screenshot berhasil diupload ke Vercel Blob!',
+        url: blob.url,
+      });
+    }
+
+    if (process.env.VERCEL) {
+      return NextResponse.json(
+        {
+          message:
+            'BLOB_READ_WRITE_TOKEN belum dikonfigurasi di Vercel. Buat Vercel Blob Store di menu Storage.',
+        },
+        { status: 500 },
+      );
+    }
+
+    // Local filesystem fallback (for local development / VPS)
     const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'previews');
     await mkdir(uploadDir, { recursive: true });
 
-    const filename = `${randomUUID()}.${ext}`;
     const buffer = Buffer.from(await file.arrayBuffer());
     await writeFile(path.join(uploadDir, filename), buffer);
 
@@ -46,7 +70,8 @@ export async function POST(request: NextRequest) {
       message: 'Screenshot berhasil diupload!',
       url: `/uploads/previews/${filename}`,
     });
-  } catch {
-    return NextResponse.json({ message: 'Gagal mengupload gambar.' }, { status: 500 });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Gagal mengupload gambar.';
+    return NextResponse.json({ message }, { status: 500 });
   }
 }

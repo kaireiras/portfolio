@@ -2,28 +2,32 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPortfolioData, savePortfolioData } from '../../../../lib/portfolio-store';
 import type { PortfolioData } from '../../../../lib/types';
 
-export const runtime = 'nodejs';
-
 export async function GET() {
   const data = await getPortfolioData();
   return NextResponse.json(data);
 }
 
 export async function PUT(request: NextRequest) {
+  let body: Partial<PortfolioData>;
   try {
-    const body = (await request.json()) as Partial<PortfolioData>;
-    if (
-      !body.profile ||
-      !body.profile.heroTitle ||
-      !body.profile.heroSubtitle ||
-      !body.profile.email ||
-      !Array.isArray(body.work) ||
-      !Array.isArray(body.projects) ||
-      !Array.isArray(body.techStack)
-    ) {
-      return NextResponse.json({ message: 'Payload portfolio tidak valid.' }, { status: 422 });
-    }
+    body = (await request.json()) as Partial<PortfolioData>;
+  } catch {
+    return NextResponse.json({ message: 'JSON body tidak valid.' }, { status: 400 });
+  }
 
+  if (
+    !body.profile ||
+    !body.profile.heroTitle ||
+    !body.profile.heroSubtitle ||
+    !body.profile.email ||
+    !Array.isArray(body.work) ||
+    !Array.isArray(body.projects) ||
+    !Array.isArray(body.techStack)
+  ) {
+    return NextResponse.json({ message: 'Payload portfolio tidak lengkap.' }, { status: 422 });
+  }
+
+  try {
     const saved = await savePortfolioData({
       profile: body.profile,
       work: body.work,
@@ -35,7 +39,8 @@ export async function PUT(request: NextRequest) {
       message: 'Perubahan disimpan ke server!',
       data: saved,
     });
-  } catch {
-    return NextResponse.json({ message: 'Gagal memproses payload.' }, { status: 400 });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Gagal menyimpan data ke storage.';
+    return NextResponse.json({ message }, { status: 500 });
   }
 }
