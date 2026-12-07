@@ -1,6 +1,11 @@
 import type { PortfolioData } from './types';
 
 export const DEFAULT_PORTFOLIO_DATA: PortfolioData = {
+  headerLinks: [
+    { label: 'github', url: 'https://github.com', visible: true },
+    { label: 'linkedIn', url: 'https://linkedin.com', visible: true },
+    { label: 'blogs', url: '#blogs', visible: true },
+  ],
   profile: {
     heroTitle: 'Hi, i’m Rakai',
     heroSubtitle: 'a software engineer',

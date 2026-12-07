@@ -1,4 +1,21 @@
 {
+  "headerLinks": [
+    {
+      "label": "github",
+      "url": "https://github.com/kaireiras",
+      "visible": true
+    },
+    {
+      "label": "linkedIn",
+      "url": "https://linkedin.com/rakaiahmadmaulana",
+      "visible": true
+    },
+    {
+      "label": "blogs",
+      "url": "#blogs",
+      "visible": true
+    }
+  ],
   "profile": {
     "heroTitle": "Hi, i’m Rakai",
     "heroSubtitle": "a software engineer",

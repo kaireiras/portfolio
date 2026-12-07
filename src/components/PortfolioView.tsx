@@ -18,6 +18,7 @@ function MonogramSvg({ className }: { className?: string }) {
 const DESKTOP_VIEWPORT_WIDTH = 1280;
 
 export default function PortfolioView({ data }: { data: PortfolioData }) {
+  const visibleHeaderLinks = (data.headerLinks ?? []).filter((link) => link.visible !== false);
   const visibleWork = data.work.filter((w) => w.visible !== false);
   const projects = data.projects;
 
@@ -94,7 +95,31 @@ export default function PortfolioView({ data }: { data: PortfolioData }) {
   }
 
   return (
-    <main className="max-w-[820px] mx-auto px-6 sm:px-10 pt-16 sm:pt-24 pb-20 relative overflow-x-hidden">
+    <>
+      {/* 0. HEADER NAVIGATION */}
+      {visibleHeaderLinks.length > 0 && (
+        <header className="w-full px-6 sm:px-10 pt-6 sm:pt-8">
+          <nav aria-label="Header navigation" className="flex flex-wrap items-center gap-6 sm:gap-8">
+            {visibleHeaderLinks.map((link, idx) => {
+              const isExternal = /^https?:\/\//i.test(link.url);
+              return (
+                <a
+                  key={`${link.label}-${idx}`}
+                  href={link.url || '#'}
+                  target={isExternal ? '_blank' : undefined}
+                  rel={isExternal ? 'noopener noreferrer' : undefined}
+                  className="text-[12px] sm:text-[13px] font-normal text-[#111111] hover:text-black hover:underline underline-offset-4 transition-colors"
+                >
+                  {link.label}
+                </a>
+              );
+            })}
+          </nav>
+        </header>
+      )}
+
+      <main className="max-w-[820px] mx-auto px-6 sm:px-10 pt-10 sm:pt-14 pb-20 relative overflow-x-hidden">
+
       {/* 1. HERO & WORK SECTION */}
       <section className="relative mb-24 sm:mb-28">
         <div
@@ -330,5 +355,6 @@ export default function PortfolioView({ data }: { data: PortfolioData }) {
         </div>
       </footer>
     </main>
+    </>
   );
 }

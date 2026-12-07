@@ -1,3 +1,9 @@
+export interface HeaderLinkItem {
+  label: string;
+  url: string;
+  visible: boolean;
+}
+
 export interface PortfolioProfile {
   heroTitle: string;
   heroSubtitle: string;
@@ -31,6 +37,7 @@ export interface TechStackItem {
 }
 
 export interface PortfolioData {
+  headerLinks: HeaderLinkItem[];
   profile: PortfolioProfile;
   work: WorkItem[];
   projects: ProjectItem[];

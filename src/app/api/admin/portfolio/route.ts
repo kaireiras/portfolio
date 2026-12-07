@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { DEFAULT_PORTFOLIO_DATA } from '../../../../lib/default-data';
 import { getPortfolioData, savePortfolioData } from '../../../../lib/portfolio-store';
 import type { PortfolioData } from '../../../../lib/types';
 
@@ -29,6 +30,9 @@ export async function PUT(request: NextRequest) {
 
   try {
     const saved = await savePortfolioData({
+      headerLinks: Array.isArray(body.headerLinks)
+        ? body.headerLinks
+        : structuredClone(DEFAULT_PORTFOLIO_DATA.headerLinks),
       profile: body.profile,
       work: body.work,
       projects: body.projects,

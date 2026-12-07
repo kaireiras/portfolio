@@ -16,6 +16,9 @@ function getRedisConfig(): { url: string; token: string } | null {
 
 function normalizePortfolioData(parsed: Partial<PortfolioData> | null | undefined): PortfolioData {
   return {
+    headerLinks: Array.isArray(parsed?.headerLinks)
+      ? parsed.headerLinks
+      : structuredClone(DEFAULT_PORTFOLIO_DATA.headerLinks),
     profile: { ...DEFAULT_PORTFOLIO_DATA.profile, ...(parsed?.profile ?? {}) },
     work: Array.isArray(parsed?.work) ? parsed.work : structuredClone(DEFAULT_PORTFOLIO_DATA.work),
     projects: Array.isArray(parsed?.projects)

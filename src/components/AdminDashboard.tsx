@@ -3,9 +3,16 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import type { PortfolioData, PreviewType, ProjectItem, TechStackItem, WorkItem } from '../lib/types';
+import type {
+  HeaderLinkItem,
+  PortfolioData,
+  PreviewType,
+  ProjectItem,
+  TechStackItem,
+  WorkItem,
+} from '../lib/types';
 
-type TabKey = 'overview' | 'work' | 'projects' | 'tech';
+type TabKey = 'overview' | 'header' | 'work' | 'projects' | 'tech';
 
 function escapeHtml(str: string): string {
   return String(str || '')
@@ -39,6 +46,10 @@ export default function AdminDashboard({
 
   // Profile form state
   const [profileForm, setProfileForm] = useState(initialData.profile);
+
+  // Header links form state
+  const [headerEditIdx, setHeaderEditIdx] = useState<number>(-1);
+  const [headerForm, setHeaderForm] = useState<HeaderLinkItem>({ label: '', url: '', visible: true });
 
   // Work form state
   const [workEditIdx, setWorkEditIdx] = useState<number>(-1);
@@ -143,6 +154,7 @@ export default function AdminDashboard({
   }
 
   function handleExportHTML() {
+    const visibleHeaderLinks = (data.headerLinks ?? []).filter((link) => link.visible !== false);
     const visibleWork = data.work.filter((w) => w.visible !== false);
     const firstProj = data.projects[0] ?? {
       title: 'No Project',
@@ -178,7 +190,17 @@ export default function AdminDashboard({
   <style>.tech-leader{border-bottom:1.5px dotted #D4D4D4;flex-grow:1;margin:0 12px 4px 12px;min-width:24px;}</style>
 </head>
 <body class="bg-white text-black font-sans antialiased selection:bg-black selection:text-white">
-  <main class="max-w-[820px] mx-auto px-6 sm:px-10 pt-16 sm:pt-24 pb-24 relative overflow-x-hidden">
+  ${
+    visibleHeaderLinks.length > 0
+      ? `<header class="w-full px-6 sm:px-10 pt-6 sm:pt-8"><nav class="flex flex-wrap items-center gap-6 sm:gap-8">${visibleHeaderLinks
+          .map((l) => {
+            const isExternal = /^https?:\/\//i.test(l.url);
+            return `<a href="${escapeHtml(l.url || '#')}"${isExternal ? ' target="_blank" rel="noopener noreferrer"' : ''} class="text-[12px] sm:text-[13px] font-normal text-[#111111] hover:text-black hover:underline underline-offset-4 transition-colors">${escapeHtml(l.label)}</a>`;
+          })
+          .join('')}</nav></header>`
+      : ''
+  }
+  <main class="max-w-[820px] mx-auto px-6 sm:px-10 pt-10 sm:pt-14 pb-24 relative overflow-x-hidden">
     <section class="relative mb-24 sm:mb-28">
       <div class="relative z-10">
         <h1 class="text-[36px] sm:text-[44px] font-normal tracking-[-0.03em] leading-[1.1] text-black">${escapeHtml(data.profile.heroTitle)}</h1>
@@ -261,6 +283,30 @@ export default function AdminDashboard({
       setUploading(false);
       e.target.value = '';
     }
+  }
+
+  // Header link handlers
+  function handleHeaderSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const nextLinks = [...(data.headerLinks ?? [])];
+    if (headerEditIdx >= 0) {
+      nextLinks[headerEditIdx] = headerForm;
+      persistData({ ...data, headerLinks: nextLinks }, 'Header link diperbarui!');
+    } else {
+      nextLinks.push(headerForm);
+      persistData({ ...data, headerLinks: nextLinks }, 'Header link ditambahkan!');
+    }
+    setHeaderEditIdx(-1);
+    setHeaderForm({ label: '', url: '', visible: true });
+  }
+
+  function moveHeader(idx: number, dir: -1 | 1) {
+    const current = data.headerLinks ?? [];
+    const target = idx + dir;
+    if (target < 0 || target >= current.length) return;
+    const nextLinks = [...current];
+    [nextLinks[idx], nextLinks[target]] = [nextLinks[target], nextLinks[idx]];
+    persistData({ ...data, headerLinks: nextLinks }, 'Urutan header link diperbarui');
   }
 
   // Work handlers
@@ -429,6 +475,7 @@ export default function AdminDashboard({
               {(
                 [
                   { key: 'overview', label: 'Overview & Profil', count: null },
+                  { key: 'header', label: 'Header Links', count: (data.headerLinks ?? []).length },
                   { key: 'work', label: 'Work Experience', count: data.work.length },
                   { key: 'projects', label: 'Projects & Preview', count: data.projects.length },
                   { key: 'tech', label: 'Tech Stack', count: data.techStack.length },
@@ -482,7 +529,14 @@ export default function AdminDashboard({
             {/* PANEL 1: OVERVIEW & PROFILE */}
             {activeTab === 'overview' && (
               <section className="space-y-6">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-white border border-neutral-200 rounded-xl p-5">
+                    <p className="font-mono text-[11px] text-neutral-500">Header Links</p>
+                    <p className="text-2xl font-semibold tracking-tight mt-1 tabular-nums">
+                      {(data.headerLinks ?? []).length}
+                    </p>
+                    <p className="text-[11px] text-neutral-400 mt-1">Navigasi atas web</p>
+                  </div>
                   <div className="bg-white border border-neutral-200 rounded-xl p-5">
                     <p className="font-mono text-[11px] text-neutral-500">Work Entries</p>
                     <p className="text-2xl font-semibold tracking-tight mt-1 tabular-nums">{data.work.length}</p>
@@ -632,6 +686,194 @@ export default function AdminDashboard({
                       {JSON.stringify(data, null, 2)}
                     </pre>
                   )}
+                </div>
+              </section>
+            )}
+
+            {/* PANEL 2: HEADER LINKS */}
+            {activeTab === 'header' && (
+              <section className="space-y-6">
+                <div className="bg-white border border-neutral-200 rounded-xl p-6 sm:p-8">
+                  <h2 className="text-base font-semibold tracking-tight mb-1">
+                    {headerEditIdx >= 0 ? 'Edit Header Link' : 'Tambah Header Link'}
+                  </h2>
+                  <p className="text-xs text-neutral-500 mb-6">
+                    Kelola link navigasi minimalis di bagian atas halaman portofolio (contoh: github, linkedIn, blogs).
+                  </p>
+
+                  <form onSubmit={handleHeaderSubmit} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr_140px] gap-4">
+                      <div>
+                        <label htmlFor="header-label" className="block text-xs font-medium text-neutral-700 mb-1.5">
+                          Label Teks
+                        </label>
+                        <input
+                          id="header-label"
+                          type="text"
+                          required
+                          value={headerForm.label}
+                          onChange={(e) => setHeaderForm({ ...headerForm, label: e.target.value })}
+                          placeholder="github"
+                          className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:border-black"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="header-url" className="block text-xs font-medium text-neutral-700 mb-1.5">
+                          URL / Tujuan
+                        </label>
+                        <input
+                          id="header-url"
+                          type="text"
+                          required
+                          value={headerForm.url}
+                          onChange={(e) => setHeaderForm({ ...headerForm, url: e.target.value })}
+                          placeholder="https://github.com/username atau /blogs"
+                          className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-sm font-mono focus:outline-none focus:border-black"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="header-visible" className="block text-xs font-medium text-neutral-700 mb-1.5">
+                          Visibilitas
+                        </label>
+                        <select
+                          id="header-visible"
+                          value={headerForm.visible ? 'true' : 'false'}
+                          onChange={(e) => setHeaderForm({ ...headerForm, visible: e.target.value === 'true' })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-300 text-sm bg-white focus:outline-none focus:border-black"
+                        >
+                          <option value="true">Published</option>
+                          <option value="false">Hidden (Draft)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="submit"
+                        className="px-5 py-2 rounded-lg bg-black text-white text-xs font-medium hover:bg-neutral-800 transition-colors cursor-pointer"
+                      >
+                        {headerEditIdx >= 0 ? 'Update Link' : 'Tambah Link'}
+                      </button>
+                      {headerEditIdx >= 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderEditIdx(-1);
+                            setHeaderForm({ label: '', url: '', visible: true });
+                          }}
+                          className="px-4 py-2 rounded-lg border border-neutral-300 text-xs text-neutral-600 hover:text-black cursor-pointer"
+                        >
+                          Batal Edit
+                        </button>
+                      )}
+                    </div>
+                  </form>
+
+                  {/* Live Header Preview */}
+                  <div className="mt-6 pt-5 border-t border-neutral-100">
+                    <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-400 mb-2.5">
+                      Live Preview Header
+                    </p>
+                    <div className="bg-white border border-neutral-200 rounded-lg px-6 py-4">
+                      {(data.headerLinks ?? []).filter((l) => l.visible !== false).length === 0 ? (
+                        <span className="text-xs text-neutral-400">Tidak ada link yang ditampilkan.</span>
+                      ) : (
+                        <nav className="flex flex-wrap items-center gap-6 sm:gap-8">
+                          {(data.headerLinks ?? [])
+                            .filter((l) => l.visible !== false)
+                            .map((link, idx) => (
+                              <span
+                                key={`${link.label}-${idx}`}
+                                className="text-[13px] font-normal text-[#111111]"
+                              >
+                                {link.label}
+                              </span>
+                            ))}
+                        </nav>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-neutral-200 rounded-xl p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="font-mono text-xs uppercase tracking-wider text-neutral-500">
+                      Daftar Header Links
+                    </h3>
+                    <span className="font-mono text-[11px] text-neutral-400">Gunakan ↑ ↓ untuk mengatur urutan</span>
+                  </div>
+                  <ul className="divide-y divide-neutral-100">
+                    {(data.headerLinks ?? []).length === 0 ? (
+                      <li className="py-6 text-center text-xs text-neutral-400">Belum ada header link.</li>
+                    ) : (
+                      (data.headerLinks ?? []).map((item, idx) => (
+                        <li
+                          key={`${item.label}-${idx}`}
+                          className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-medium text-black truncate">{item.label}</p>
+                              {item.visible === false ? (
+                                <span className="px-2 py-0.5 rounded bg-neutral-100 text-neutral-500 font-mono text-[10px]">
+                                  Hidden
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px]">
+                                  Published
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs font-mono text-neutral-500 mt-0.5 truncate">{item.url}</p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveHeader(idx, -1)}
+                              className="px-2 py-1 rounded border border-neutral-200 text-xs disabled:opacity-30 hover:bg-neutral-100 cursor-pointer"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === (data.headerLinks ?? []).length - 1}
+                              onClick={() => moveHeader(idx, 1)}
+                              className="px-2 py-1 rounded border border-neutral-200 text-xs disabled:opacity-30 hover:bg-neutral-100 cursor-pointer"
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHeaderEditIdx(idx);
+                                setHeaderForm({ ...item });
+                              }}
+                              className="px-2.5 py-1 rounded border border-neutral-300 text-xs hover:bg-neutral-100 cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setConfirmState({
+                                  title: 'Hapus Header Link?',
+                                  description: `Hapus "${item.label}" secara permanen?`,
+                                  onConfirm: () => {
+                                    const nextLinks = (data.headerLinks ?? []).filter((_, i) => i !== idx);
+                                    persistData({ ...data, headerLinks: nextLinks }, 'Header link dihapus');
+                                  },
+                                })
+                              }
+                              className="px-2.5 py-1 rounded border border-red-200 text-red-600 text-xs hover:bg-red-50 cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </li>
+                      ))
+                    )}
+                  </ul>
                 </div>
               </section>
             )}
