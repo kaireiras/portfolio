@@ -36,10 +36,25 @@ export interface TechStackItem {
   items: string;
 }
 
+export type BlogCategory = 'blogs' | 'research';
+
+export interface BlogPost {
+  slug: string;
+  title: string;
+  date: string;
+  readTime: string;
+  tag: string;
+  category?: BlogCategory;
+  summary: string;
+  content: string[];
+  visible: boolean;
+}
+
 export interface PortfolioData {
   headerLinks: HeaderLinkItem[];
   profile: PortfolioProfile;
   work: WorkItem[];
   projects: ProjectItem[];
   techStack: TechStackItem[];
+  blogs: BlogPost[];
 }

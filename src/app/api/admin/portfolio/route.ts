@@ -37,6 +37,9 @@ export async function PUT(request: NextRequest) {
       work: body.work,
       projects: body.projects,
       techStack: body.techStack,
+      blogs: Array.isArray(body.blogs)
+        ? body.blogs
+        : structuredClone(DEFAULT_PORTFOLIO_DATA.blogs),
     });
 
     return NextResponse.json({

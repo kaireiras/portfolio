@@ -12,7 +12,7 @@
     },
     {
       "label": "blogs",
-      "url": "#blogs",
+      "url": "/blogs",
       "visible": true
     }
   ],
@@ -96,6 +96,21 @@
     {
       "category": "Tools",
       "items": "Linux, Git, "
+    }
+  ],
+  "blogs": [
+    {
+      "title": "asd",
+      "slug": "asd",
+      "date": "2026-12-07",
+      "readTime": "2",
+      "tag": "engineering",
+      "category": "blogs",
+      "summary": "asd",
+      "content": [
+        "asd"
+      ],
+      "visible": true
     }
   ]
 }

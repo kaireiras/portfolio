@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type {
+  BlogCategory,
+  BlogPost,
   HeaderLinkItem,
   PortfolioData,
   PreviewType,
@@ -12,7 +14,22 @@ import type {
   WorkItem,
 } from '../lib/types';
 
-type TabKey = 'overview' | 'header' | 'work' | 'projects' | 'tech';
+type TabKey = 'overview' | 'header' | 'work' | 'projects' | 'tech' | 'blogs';
+
+function slugifyTitle(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+}
+
+function estimateReadTime(text: string): string {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  const mins = Math.max(1, Math.ceil(words / 200));
+  return `${mins} min read`;
+}
 
 function escapeHtml(str: string): string {
   return String(str || '')
@@ -73,6 +90,31 @@ export default function AdminDashboard({
   // Tech form state
   const [techEditIdx, setTechEditIdx] = useState<number>(-1);
   const [techForm, setTechForm] = useState<TechStackItem>({ category: '', items: '' });
+
+  // Blogs form state
+  const [blogEditIdx, setBlogEditIdx] = useState<number>(-1);
+  const [blogSlugTouched, setBlogSlugTouched] = useState(false);
+  const [blogForm, setBlogForm] = useState<{
+    title: string;
+    slug: string;
+    date: string;
+    readTime: string;
+    tag: string;
+    category: BlogCategory;
+    summary: string;
+    contentText: string;
+    visible: boolean;
+  }>({
+    title: '',
+    slug: '',
+    date: new Date().toISOString().slice(0, 10),
+    readTime: '',
+    tag: 'engineering',
+    category: 'blogs',
+    summary: '',
+    contentText: '',
+    visible: true,
+  });
 
   useEffect(() => {
     const el = miniPreviewRef.current;
@@ -386,6 +428,63 @@ export default function AdminDashboard({
     persistData({ ...data, techStack: nextTech }, 'Urutan tech stack diperbarui');
   }
 
+  // Blog handlers
+  function resetBlogForm() {
+    setBlogEditIdx(-1);
+    setBlogSlugTouched(false);
+    setBlogForm({
+      title: '',
+      slug: '',
+      date: new Date().toISOString().slice(0, 10),
+      readTime: '',
+      tag: 'engineering',
+      category: 'blogs',
+      summary: '',
+      contentText: '',
+      visible: true,
+    });
+  }
+
+  function handleBlogSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const paragraphs = blogForm.contentText
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const resolvedSlug =
+      slugifyTitle(blogForm.slug || blogForm.title) || `post-${(data.blogs ?? []).length + 1}`;
+    const newPost: BlogPost = {
+      title: blogForm.title.trim(),
+      slug: resolvedSlug,
+      date: blogForm.date.trim() || new Date().toISOString().slice(0, 10),
+      readTime: blogForm.readTime.trim() || estimateReadTime(blogForm.contentText),
+      tag: blogForm.tag.trim().replace(/^#/, '') || 'general',
+      category: blogForm.category,
+      summary: blogForm.summary.trim(),
+      content: paragraphs.length > 0 ? paragraphs : [blogForm.summary.trim()],
+      visible: blogForm.visible,
+    };
+
+    const nextBlogs = [...(data.blogs ?? [])];
+    if (blogEditIdx >= 0) {
+      nextBlogs[blogEditIdx] = newPost;
+      persistData({ ...data, blogs: nextBlogs }, 'Artikel blog berhasil diperbarui!');
+    } else {
+      nextBlogs.unshift(newPost);
+      persistData({ ...data, blogs: nextBlogs }, 'Artikel blog baru diterbitkan!');
+    }
+    resetBlogForm();
+  }
+
+  function moveBlog(idx: number, dir: -1 | 1) {
+    const current = data.blogs ?? [];
+    const target = idx + dir;
+    if (target < 0 || target >= current.length) return;
+    const nextBlogs = [...current];
+    [nextBlogs[idx], nextBlogs[target]] = [nextBlogs[target], nextBlogs[idx]];
+    persistData({ ...data, blogs: nextBlogs }, 'Urutan artikel blog diperbarui');
+  }
+
   const techTagsPreview = techForm.items
     .split(',')
     .map((s) => s.trim())
@@ -479,6 +578,7 @@ export default function AdminDashboard({
                   { key: 'work', label: 'Work Experience', count: data.work.length },
                   { key: 'projects', label: 'Projects & Preview', count: data.projects.length },
                   { key: 'tech', label: 'Tech Stack', count: data.techStack.length },
+                  { key: 'blogs', label: 'Blogs & Research', count: (data.blogs ?? []).length },
                 ] as const
               ).map((tab) => (
                 <button
@@ -551,6 +651,13 @@ export default function AdminDashboard({
                     <p className="font-mono text-[11px] text-neutral-500">Tech Categories</p>
                     <p className="text-2xl font-semibold tracking-tight mt-1 tabular-nums">{data.techStack.length}</p>
                     <p className="text-[11px] text-neutral-400 mt-1">Kelompok teknologi</p>
+                  </div>
+                  <div className="bg-white border border-neutral-200 rounded-xl p-5">
+                    <p className="font-mono text-[11px] text-neutral-500">Blogs &amp; Research</p>
+                    <p className="text-2xl font-semibold tracking-tight mt-1 tabular-nums">
+                      {(data.blogs ?? []).length}
+                    </p>
+                    <p className="text-[11px] text-neutral-400 mt-1">Tulisan di /blogs</p>
                   </div>
                 </div>
 
@@ -1499,6 +1606,321 @@ export default function AdminDashboard({
                                   onConfirm: () => {
                                     const nextTech = data.techStack.filter((_, i) => i !== idx);
                                     persistData({ ...data, techStack: nextTech }, 'Tech stack dihapus');
+                                  },
+                                })
+                              }
+                              className="px-2.5 py-1 rounded border border-red-200 text-red-600 text-xs hover:bg-red-50 cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                </div>
+              </section>
+            )}
+            {/* PANEL 6: BLOGS / ARTIKEL */}
+            {activeTab === 'blogs' && (
+              <section className="space-y-6">
+                <div className="bg-white border border-neutral-200 rounded-xl p-6 sm:p-8">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
+                    <h2 className="text-base font-semibold tracking-tight">
+                      {blogEditIdx >= 0 ? `Edit Tulisan: ${blogForm.title}` : 'Tulis Artikel / Research Baru'}
+                    </h2>
+                    <Link
+                      href="/blogs"
+                      target="_blank"
+                      className="font-mono text-[11px] text-neutral-500 hover:text-black hover:underline underline-offset-4"
+                    >
+                      Buka /blogs ↗
+                    </Link>
+                  </div>
+                  <p className="text-xs text-neutral-500 mb-6">
+                    Pilih tujuan tampilan di section <span className="font-mono">Blogs</span> atau{' '}
+                    <span className="font-mono">Research</span> pada halaman <span className="font-mono">/blogs</span>.
+                  </p>
+
+                  <form onSubmit={handleBlogSubmit} className="space-y-4">
+                    <div>
+                      <span className="block text-xs font-medium text-neutral-700 mb-1.5">
+                        Tampilkan di Section
+                      </span>
+                      <div className="grid grid-cols-2 gap-2.5 max-w-md">
+                        {(
+                          [
+                            {
+                              value: 'blogs',
+                              title: 'Blogs',
+                              desc: 'Artikel & kotak recent blogs',
+                            },
+                            {
+                              value: 'research',
+                              title: 'Research',
+                              desc: 'Catatan riset & eksperimen',
+                            },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setBlogForm({ ...blogForm, category: opt.value })}
+                            className={`px-3.5 py-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                              blogForm.category === opt.value
+                                ? 'border-black bg-black text-white'
+                                : 'border-neutral-300 bg-white text-neutral-700 hover:border-neutral-400'
+                            }`}
+                          >
+                            <p className="text-xs font-semibold">{opt.title}</p>
+                            <p
+                              className={`text-[10.5px] mt-0.5 ${
+                                blogForm.category === opt.value ? 'text-neutral-300' : 'text-neutral-500'
+                              }`}
+                            >
+                              {opt.desc}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="blog-title" className="block text-xs font-medium text-neutral-700 mb-1.5">
+                          Judul Artikel
+                        </label>
+                        <input
+                          id="blog-title"
+                          type="text"
+                          required
+                          value={blogForm.title}
+                          onChange={(e) => {
+                            const nextTitle = e.target.value;
+                            setBlogForm((prev) => ({
+                              ...prev,
+                              title: nextTitle,
+                              slug: !blogSlugTouched && blogEditIdx < 0 ? slugifyTitle(nextTitle) : prev.slug,
+                            }));
+                          }}
+                          placeholder="Designing Low-Latency Telemetry for ORCA GCS"
+                          className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:border-black"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="blog-slug" className="block text-xs font-medium text-neutral-700 mb-1.5">
+                          Slug URL
+                        </label>
+                        <input
+                          id="blog-slug"
+                          type="text"
+                          required
+                          value={blogForm.slug}
+                          onChange={(e) => {
+                            setBlogSlugTouched(true);
+                            setBlogForm({ ...blogForm, slug: e.target.value });
+                          }}
+                          placeholder="designing-low-latency-telemetry"
+                          className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-sm font-mono focus:outline-none focus:border-black"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                      <div>
+                        <label htmlFor="blog-date" className="block text-xs font-medium text-neutral-700 mb-1.5">
+                          Tanggal
+                        </label>
+                        <input
+                          id="blog-date"
+                          type="date"
+                          required
+                          value={blogForm.date}
+                          onChange={(e) => setBlogForm({ ...blogForm, date: e.target.value })}
+                          className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-sm font-mono focus:outline-none focus:border-black"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="blog-tag" className="block text-xs font-medium text-neutral-700 mb-1.5">
+                          Tag / Topik
+                        </label>
+                        <input
+                          id="blog-tag"
+                          type="text"
+                          required
+                          value={blogForm.tag}
+                          onChange={(e) => setBlogForm({ ...blogForm, tag: e.target.value })}
+                          placeholder="robotics"
+                          className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-sm font-mono focus:outline-none focus:border-black"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="blog-readtime" className="block text-xs font-medium text-neutral-700 mb-1.5">
+                          Estimasi Baca (opsional)
+                        </label>
+                        <input
+                          id="blog-readtime"
+                          type="text"
+                          value={blogForm.readTime}
+                          onChange={(e) => setBlogForm({ ...blogForm, readTime: e.target.value })}
+                          placeholder="Otomatis jika kosong"
+                          className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-sm font-mono focus:outline-none focus:border-black"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="blog-visible" className="block text-xs font-medium text-neutral-700 mb-1.5">
+                          Status
+                        </label>
+                        <select
+                          id="blog-visible"
+                          value={blogForm.visible ? 'true' : 'false'}
+                          onChange={(e) => setBlogForm({ ...blogForm, visible: e.target.value === 'true' })}
+                          className="w-full px-3 py-2 rounded-lg border border-neutral-300 text-sm bg-white focus:outline-none focus:border-black"
+                        >
+                          <option value="true">Published</option>
+                          <option value="false">Hidden (Draft)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="blog-summary" className="block text-xs font-medium text-neutral-700 mb-1.5">
+                        Ringkasan Singkat
+                      </label>
+                      <input
+                        id="blog-summary"
+                        type="text"
+                        required
+                        value={blogForm.summary}
+                        onChange={(e) => setBlogForm({ ...blogForm, summary: e.target.value })}
+                        placeholder="Ringkasan 1-2 kalimat yang muncul di daftar blog..."
+                        className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:border-black"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="blog-content" className="block text-xs font-medium text-neutral-700 mb-1.5">
+                        Isi Artikel (pisahkan antar paragraf dengan baris kosong)
+                      </label>
+                      <textarea
+                        id="blog-content"
+                        rows={7}
+                        required
+                        value={blogForm.contentText}
+                        onChange={(e) => setBlogForm({ ...blogForm, contentText: e.target.value })}
+                        placeholder={'Paragraf pertama...\n\nParagraf kedua...'}
+                        className="w-full px-3.5 py-2.5 rounded-lg border border-neutral-300 text-sm leading-relaxed focus:outline-none focus:border-black"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="submit"
+                        className="px-5 py-2 rounded-lg bg-black text-white text-xs font-medium hover:bg-neutral-800 transition-colors cursor-pointer"
+                      >
+                        {blogEditIdx >= 0 ? 'Update Artikel' : 'Simpan & Terbitkan'}
+                      </button>
+                      {blogEditIdx >= 0 && (
+                        <button
+                          type="button"
+                          onClick={resetBlogForm}
+                          className="px-4 py-2 rounded-lg border border-neutral-300 text-xs text-neutral-600 hover:text-black cursor-pointer"
+                        >
+                          Batal Edit
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                </div>
+
+                <div className="bg-white border border-neutral-200 rounded-xl p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="font-mono text-xs uppercase tracking-wider text-neutral-500">
+                      Daftar Artikel Blog
+                    </h3>
+                    <span className="font-mono text-[11px] text-neutral-400">Gunakan ↑ ↓ untuk mengatur urutan</span>
+                  </div>
+                  <ul className="divide-y divide-neutral-100">
+                    {(data.blogs ?? []).length === 0 ? (
+                      <li className="py-6 text-center text-xs text-neutral-400">Belum ada artikel blog.</li>
+                    ) : (
+                      (data.blogs ?? []).map((post, idx) => (
+                        <li
+                          key={`${post.slug}-${idx}`}
+                          className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-medium text-black truncate">{post.title}</p>
+                              <span
+                                className={`px-2 py-0.5 rounded font-mono text-[10px] ${
+                                  post.category === 'research'
+                                    ? 'bg-sky-50 text-sky-700'
+                                    : 'bg-neutral-100 text-neutral-700'
+                                }`}
+                              >
+                                {post.category === 'research' ? 'Research' : 'Blogs'}
+                              </span>
+                              {post.visible === false ? (
+                                <span className="px-2 py-0.5 rounded bg-neutral-100 text-neutral-500 font-mono text-[10px]">
+                                  Draft
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px]">
+                                  Published
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs font-mono text-neutral-500 mt-0.5 truncate">
+                              {post.date} · {post.readTime} · #{post.tag}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveBlog(idx, -1)}
+                              className="px-2 py-1 rounded border border-neutral-200 text-xs disabled:opacity-30 hover:bg-neutral-100 cursor-pointer"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === (data.blogs ?? []).length - 1}
+                              onClick={() => moveBlog(idx, 1)}
+                              className="px-2 py-1 rounded border border-neutral-200 text-xs disabled:opacity-30 hover:bg-neutral-100 cursor-pointer"
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBlogEditIdx(idx);
+                                setBlogSlugTouched(true);
+                                setBlogForm({
+                                  title: post.title,
+                                  slug: post.slug,
+                                  date: post.date,
+                                  readTime: post.readTime,
+                                  tag: post.tag,
+                                  category: post.category === 'research' ? 'research' : 'blogs',
+                                  summary: post.summary,
+                                  contentText: post.content.join('\n\n'),
+                                  visible: post.visible !== false,
+                                });
+                              }}
+                              className="px-2.5 py-1 rounded border border-neutral-300 text-xs hover:bg-neutral-100 cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setConfirmState({
+                                  title: 'Hapus Artikel Blog?',
+                                  description: `Hapus "${post.title}" secara permanen?`,
+                                  onConfirm: () => {
+                                    const nextBlogs = (data.blogs ?? []).filter((_, i) => i !== idx);
+                                    persistData({ ...data, blogs: nextBlogs }, 'Artikel blog dihapus');
                                   },
                                 })
                               }

@@ -27,6 +27,12 @@ function normalizePortfolioData(parsed: Partial<PortfolioData> | null | undefine
     techStack: Array.isArray(parsed?.techStack)
       ? parsed.techStack
       : structuredClone(DEFAULT_PORTFOLIO_DATA.techStack),
+    blogs: Array.isArray(parsed?.blogs)
+      ? parsed.blogs.map((post) => ({
+          ...post,
+          category: post.category === 'research' ? ('research' as const) : ('blogs' as const),
+        }))
+      : structuredClone(DEFAULT_PORTFOLIO_DATA.blogs),
   };
 }
 
